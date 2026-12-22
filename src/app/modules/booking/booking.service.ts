@@ -167,7 +167,7 @@ const createBooking = async (
           {
             quantity: 1,
             price_data: {
-              currency: 'usd',
+              currency: 'bdt',
               unit_amount: totalAmount * 100,
               product_data: {
                 name: `${turf.name} — ${payload.bookingDate} (${payload.timeSlot})`,

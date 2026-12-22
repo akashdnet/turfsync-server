@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import { OAuth2Client } from 'google-auth-library';
 import jwt, { type SignOptions } from 'jsonwebtoken';
 import AppError from '../../utils/AppError';
+import { appCache } from '../../utils/cache';
 import prisma from '../../utils/prisma';
 
 const SALT_ROUNDS = 10;
@@ -95,6 +96,8 @@ const signup = async (payload: SignupPayload): Promise<AuthResult> => {
     email: user.email,
     role: user.role,
   });
+
+  appCache.invalidateByPrefix('dashboard:');
 
   return {
     accessToken,
@@ -242,6 +245,7 @@ const googleLogin = async (idToken: string): Promise<AuthResult> => {
       },
     });
     user = sanitizeUser(createdUser);
+    appCache.invalidateByPrefix('dashboard:');
   }
 
   // Issue the same signed Express JWT used by email/password auth for uniform RBAC checks.

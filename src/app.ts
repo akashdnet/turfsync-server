@@ -12,11 +12,13 @@ const app: Application = express();
 
 app.set('trust proxy', 1);
 
+const normalizeOrigin = (origin: string): string => origin.trim().replace(/\/+$/, '');
+
 const allowedOrigins = Array.from(
   new Set(
-    [process.env.CLIENT_URL, 'http://localhost:3000'].filter(
-      (origin): origin is string => Boolean(origin && origin.trim().length > 0),
-    ),
+    [process.env.CLIENT_URL, 'http://localhost:3000']
+      .filter((origin): origin is string => Boolean(origin && origin.trim().length > 0))
+      .map(normalizeOrigin),
   ),
 );
 
@@ -24,7 +26,7 @@ app.use(helmet());
 app.use(
   cors({
     origin: (origin, callback) => {
-      if (!origin || allowedOrigins.includes(origin)) {
+      if (!origin || allowedOrigins.includes(normalizeOrigin(origin))) {
         callback(null, true);
         return;
       }

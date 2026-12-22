@@ -2,3 +2,7 @@ node_modules
 dist
 .env
 .vercel
+agent_constitution.md
+product_requirements_document.md
+technical_stack_specification.md
+phase_*.md

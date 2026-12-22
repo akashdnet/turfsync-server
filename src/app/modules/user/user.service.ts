@@ -1,5 +1,6 @@
 import type { Prisma, UserRole, UserStatus } from '@prisma/client';
 import AppError from '../../utils/AppError';
+import { appCache } from '../../utils/cache';
 import prisma from '../../utils/prisma';
 import type { ResponseMeta } from '../../utils/sendResponse';
 
@@ -121,11 +122,14 @@ const updateUserRole = async (
 
   await ensureActiveTargetUser(targetUserId);
 
-  return prisma.user.update({
+  const updatedUser = await prisma.user.update({
     where: { id: targetUserId },
     data: { role },
     select: sanitizedUserSelect,
   });
+
+  appCache.invalidateByPrefix('dashboard:');
+  return updatedUser;
 };
 
 const updateUserStatus = async (
@@ -139,11 +143,14 @@ const updateUserStatus = async (
 
   await ensureActiveTargetUser(targetUserId);
 
-  return prisma.user.update({
+  const updatedUser = await prisma.user.update({
     where: { id: targetUserId },
     data: { status },
     select: sanitizedUserSelect,
   });
+
+  appCache.invalidateByPrefix('dashboard:');
+  return updatedUser;
 };
 
 const softDeleteUser = async (
@@ -166,6 +173,7 @@ const softDeleteUser = async (
     select: { id: true },
   });
 
+  appCache.invalidateByPrefix('dashboard:');
   return deletedUser;
 };
 
