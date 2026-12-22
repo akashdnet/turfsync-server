@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { AuthRoutes } from '../app/modules/auth/auth.route';
+import { UserRoutes } from '../app/modules/user/user.route';
 
 interface ModuleRoute {
   path: string;
@@ -12,6 +13,10 @@ const moduleRoutes: ModuleRoute[] = [
   {
     path: '/auth',
     route: AuthRoutes,
+  },
+  {
+    path: '/users',
+    route: UserRoutes,
   },
 ];
 
