@@ -1,0 +1,103 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  PLAYER
+  OWNER
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  BLOCKED
+}
+
+enum SportType {
+  FOOTBALL
+  CRICKET
+  BADMINTON
+  TENNIS
+}
+
+enum BookingStatus {
+  PENDING
+  PAID
+  APPROVED
+  COMPLETED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  UNPAID
+  PAID
+  FAILED
+}
+
+model User {
+  id           String     @id @default(uuid())
+  name         String
+  email        String     @unique
+  passwordHash String?
+  googleId     String?    @unique
+  avatarUrl    String?
+  role         UserRole   @default(PLAYER)
+  status       UserStatus @default(ACTIVE)
+  isDeleted    Boolean    @default(false)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  turfs        Turf[]
+  bookings     Booking[]
+
+  @@index([role, status])
+}
+
+model Turf {
+  id           String    @id @default(uuid())
+  name         String
+  location     String
+  sportType    SportType
+  pricePerHour Int
+  imageUrl     String
+  description  String
+  ownerId      String
+  isActive     Boolean   @default(true)
+  isDeleted    Boolean   @default(false)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  owner        User      @relation(fields: [ownerId], references: [id])
+  bookings     Booking[]
+
+  @@index([sportType, location])
+  @@index([pricePerHour])
+  @@index([ownerId])
+}
+
+model Booking {
+  id              String        @id @default(uuid())
+  turfId          String
+  playerId        String
+  bookingDate     String        // Format: YYYY-MM-DD
+  timeSlot        String        // Format: HH:00-HH:00 (e.g., 18:00-19:00)
+  totalAmount     Int
+  status          BookingStatus @default(PENDING)
+  paymentStatus   PaymentStatus @default(UNPAID)
+  stripeSessionId String?       @unique
+  paidAt          DateTime?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  turf            Turf          @relation(fields: [turfId], references: [id])
+  player          User          @relation(fields: [playerId], references: [id])
+
+  @@index([turfId, bookingDate, timeSlot])
+  @@index([playerId, status])
+  @@index([status, createdAt])
+}
