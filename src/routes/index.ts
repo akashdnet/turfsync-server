@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { AuthRoutes } from '../app/modules/auth/auth.route';
+import { TurfRoutes } from '../app/modules/turf/turf.route';
 import { UserRoutes } from '../app/modules/user/user.route';
 
 interface ModuleRoute {
@@ -17,6 +18,10 @@ const moduleRoutes: ModuleRoute[] = [
   {
     path: '/users',
     route: UserRoutes,
+  },
+  {
+    path: '/turfs',
+    route: TurfRoutes,
   },
 ];
 
