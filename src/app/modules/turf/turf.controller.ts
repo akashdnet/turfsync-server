@@ -10,6 +10,7 @@ import {
 
 const getAllTurfs = catchAsync(async (req, res) => {
   const result = await TurfService.getAllTurfs(req.query as GetTurfsQuery);
+  res.setHeader('X-Cache', result.cacheStatus);
 
   sendResponse(res, {
     statusCode: 200,

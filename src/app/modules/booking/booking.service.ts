@@ -1,9 +1,14 @@
 import type { BookingStatus, PaymentStatus, Prisma } from '@prisma/client';
 import { VALID_TIME_SLOTS, type AuthUser, type TimeSlot } from '../../../types';
 import AppError from '../../utils/AppError';
+import { appCache } from '../../utils/cache';
 import prisma from '../../utils/prisma';
 import type { ResponseMeta } from '../../utils/sendResponse';
 import { getStripe } from '../../utils/stripe';
+
+const invalidateDashboardCaches = (): void => {
+  appCache.invalidateByPrefix('dashboard:');
+};
 
 const PENDING_HOLD_MINUTES = 15;
 const CONFIRMED_STATUSES: BookingStatus[] = ['PAID', 'APPROVED', 'COMPLETED'];
@@ -110,7 +115,7 @@ const createBooking = async (
 
   // Keep slot conflict check, booking creation, and Stripe session creation atomic
   // so failed Stripe calls roll back the PENDING hold and concurrent requests cannot double-book.
-  return prisma.$transaction(
+  const result = await prisma.$transaction(
     async (tx) => {
       const turf = await tx.turf.findFirst({
         where: {
@@ -192,6 +197,9 @@ const createBooking = async (
     },
     { timeout: 15000 },
   );
+
+  invalidateDashboardCaches();
+  return result;
 };
 
 const verifyPayment = async (
@@ -230,7 +238,7 @@ const verifyPayment = async (
     return booking;
   }
 
-  return prisma.$transaction(async (tx) => {
+  const updatedBooking = await prisma.$transaction(async (tx) => {
     const conflictingConfirmed = await tx.booking.findFirst({
       where: {
         id: { not: booking.id },
@@ -256,6 +264,9 @@ const verifyPayment = async (
       include: bookingCreateInclude,
     });
   });
+
+  invalidateDashboardCaches();
+  return updatedBooking;
 };
 
 const parsePagination = (query: GetBookingsQuery): { page: number; limit: number; skip: number } => {
@@ -470,11 +481,14 @@ const updateBookingStatus = async (
     }
   }
 
-  return prisma.booking.update({
+  const updatedBooking = await prisma.booking.update({
     where: { id: bookingId },
     data: { status: nextStatus },
     include: adminBookingInclude,
   });
+
+  invalidateDashboardCaches();
+  return updatedBooking;
 };
 
 const deleteBooking = async (bookingId: string, user: AuthUser): Promise<{ id: string }> => {
@@ -503,6 +517,7 @@ const deleteBooking = async (bookingId: string, user: AuthUser): Promise<{ id: s
   }
 
   await prisma.booking.delete({ where: { id: bookingId } });
+  invalidateDashboardCaches();
   return { id: bookingId };
 };
 

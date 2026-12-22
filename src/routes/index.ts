@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { AuthRoutes } from '../app/modules/auth/auth.route';
 import { BookingRoutes } from '../app/modules/booking/booking.route';
+import { DashboardRoutes } from '../app/modules/dashboard/dashboard.route';
 import { TurfRoutes } from '../app/modules/turf/turf.route';
 import { UserRoutes } from '../app/modules/user/user.route';
 
@@ -27,6 +28,10 @@ const moduleRoutes: ModuleRoute[] = [
   {
     path: '/bookings',
     route: BookingRoutes,
+  },
+  {
+    path: '/dashboard',
+    route: DashboardRoutes,
   },
 ];
 

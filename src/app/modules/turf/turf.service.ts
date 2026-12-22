@@ -1,8 +1,15 @@
 import type { Prisma, SportType } from '@prisma/client';
 import type { AuthUser } from '../../../types';
 import AppError from '../../utils/AppError';
+import { appCache } from '../../utils/cache';
 import prisma from '../../utils/prisma';
 import type { ResponseMeta } from '../../utils/sendResponse';
+
+const TURFS_CACHE_TTL_MS = 30_000;
+
+export interface CachedPaginatedTurfsResult extends PaginatedTurfsResult {
+  cacheStatus: 'HIT' | 'MISS';
+}
 
 export type TurfSortBy = 'newest' | 'price_asc' | 'price_desc';
 
@@ -107,10 +114,35 @@ const buildTurfFilterWhere = (
   return where;
 };
 
-const getAllTurfs = async (query: GetTurfsQuery): Promise<PaginatedTurfsResult> => {
+const buildTurfListCacheKey = (query: GetTurfsQuery, page: number, limit: number): string => {
+  const normalized = {
+    search: typeof query.search === 'string' ? query.search.trim().toLowerCase() : '',
+    sportType: query.sportType ?? '',
+    location: typeof query.location === 'string' ? query.location.trim().toLowerCase() : '',
+    minPrice: query.minPrice ?? '',
+    maxPrice: query.maxPrice ?? '',
+    sortBy: query.sortBy ?? 'newest',
+    page,
+    limit,
+  };
+  return `turfs:${JSON.stringify(normalized)}`;
+};
+
+const invalidateTurfCaches = (): void => {
+  appCache.invalidateByPrefix('turfs:');
+  appCache.invalidateByPrefix('dashboard:');
+};
+
+const getAllTurfs = async (query: GetTurfsQuery): Promise<CachedPaginatedTurfsResult> => {
   const page = Math.max(Number(query.page) || 1, 1);
   const limit = Math.min(Math.max(Number(query.limit) || 6, 1), 50);
   const skip = (page - 1) * limit;
+
+  const cacheKey = buildTurfListCacheKey(query, page, limit);
+  const cached = appCache.get<PaginatedTurfsResult>(cacheKey);
+  if (cached) {
+    return { ...cached, cacheStatus: 'HIT' };
+  }
 
   const where = buildTurfFilterWhere(query, {
     isDeleted: false,
@@ -130,7 +162,7 @@ const getAllTurfs = async (query: GetTurfsQuery): Promise<PaginatedTurfsResult> 
     prisma.turf.count({ where }),
   ]);
 
-  return {
+  const result: PaginatedTurfsResult = {
     meta: {
       page,
       limit,
@@ -139,6 +171,9 @@ const getAllTurfs = async (query: GetTurfsQuery): Promise<PaginatedTurfsResult> 
     },
     data,
   };
+
+  appCache.set(cacheKey, result, TURFS_CACHE_TTL_MS);
+  return { ...result, cacheStatus: 'MISS' };
 };
 
 const getMyTurfs = async (
@@ -200,7 +235,7 @@ const createTurf = async (
   payload: CreateTurfPayload,
 ): Promise<TurfWithOwner> => {
   // Always derive ownerId from authenticated req.user rather than client body.
-  return prisma.turf.create({
+  const createdTurf = await prisma.turf.create({
     data: {
       name: payload.name.trim(),
       location: payload.location.trim(),
@@ -212,6 +247,9 @@ const createTurf = async (
     },
     include: turfInclude,
   });
+
+  invalidateTurfCaches();
+  return createdTurf;
 };
 
 const updateTurf = async (
@@ -256,11 +294,14 @@ const updateTurf = async (
     updateData.isActive = payload.isActive;
   }
 
-  return prisma.turf.update({
+  const updatedTurf = await prisma.turf.update({
     where: { id },
     data: updateData,
     include: turfInclude,
   });
+
+  invalidateTurfCaches();
+  return updatedTurf;
 };
 
 const deleteTurf = async (id: string, user: AuthUser): Promise<{ id: string }> => {
@@ -278,7 +319,7 @@ const deleteTurf = async (id: string, user: AuthUser): Promise<{ id: string }> =
   }
 
   // Soft-delete preserves historical booking records tied to this turf.
-  return prisma.turf.update({
+  const deletedTurf = await prisma.turf.update({
     where: { id },
     data: {
       isDeleted: true,
@@ -286,6 +327,9 @@ const deleteTurf = async (id: string, user: AuthUser): Promise<{ id: string }> =
     },
     select: { id: true },
   });
+
+  invalidateTurfCaches();
+  return deletedTurf;
 };
 
 export const TurfService = {
