@@ -3,6 +3,7 @@ import cors from 'cors';
 import express, { type Application, type NextFunction, type Request, type Response } from 'express';
 import helmet from 'helmet';
 import globalErrorHandler from './app/middlewares/globalErrorHandler';
+import { apiTokenBucketLimiter } from './app/middlewares/rateLimiter';
 import requestLogger from './app/middlewares/requestLogger';
 import AppError from './app/utils/AppError';
 import router from './routes';
@@ -43,7 +44,7 @@ app.get('/', (_req: Request, res: Response) => {
   });
 });
 
-app.use('/api/v1', router);
+app.use('/api/v1', apiTokenBucketLimiter, router);
 
 app.use((req: Request, _res: Response, next: NextFunction) => {
   next(new AppError(404, `Route not found: ${req.originalUrl}`));

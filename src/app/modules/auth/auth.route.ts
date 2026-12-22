@@ -1,15 +1,27 @@
 import { Router } from 'express';
 import authGuard from '../../middlewares/authGuard';
+import { authSlidingWindowLimiter } from '../../middlewares/rateLimiter';
 import validateRequest from '../../middlewares/validateRequest';
 import { AuthController } from './auth.controller';
 import { AuthValidation } from './auth.validation';
 
 const router = Router();
 
-router.post('/signup', validateRequest(AuthValidation.signupSchema), AuthController.signup);
-router.post('/login', validateRequest(AuthValidation.loginSchema), AuthController.login);
+router.post(
+  '/signup',
+  authSlidingWindowLimiter,
+  validateRequest(AuthValidation.signupSchema),
+  AuthController.signup,
+);
+router.post(
+  '/login',
+  authSlidingWindowLimiter,
+  validateRequest(AuthValidation.loginSchema),
+  AuthController.login,
+);
 router.post(
   '/google',
+  authSlidingWindowLimiter,
   validateRequest(AuthValidation.googleLoginSchema),
   AuthController.googleLogin,
 );

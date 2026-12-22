@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import authGuard from '../../middlewares/authGuard';
+import { bookingSlidingWindowLimiter } from '../../middlewares/rateLimiter';
 import validateRequest from '../../middlewares/validateRequest';
 import { BookingController } from './booking.controller';
 import { BookingValidation } from './booking.validation';
@@ -33,6 +34,7 @@ router.get(
 router.post(
   '/',
   authGuard('PLAYER'),
+  bookingSlidingWindowLimiter,
   validateRequest(BookingValidation.createBookingSchema),
   BookingController.createBooking,
 );
